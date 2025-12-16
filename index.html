@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CAST - 競合比較ダッシュボード (7社比較)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+            padding-top: 180px; /* Space for fixed header & settings */
+        }
+
+        /* Fixed Header Container */
+        .fixed-header-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 50;
+            background-color: #ffffff;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        }
+
+        /* Navigation Links */
+        .nav-link {
+            color: #6b7280;
+            font-weight: 600;
+            font-size: 0.875rem;
+            padding: 0.75rem 1rem;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+        }
+        .nav-link:hover {
+            color: #1f2937;
+            background-color: #f9fafb;
+        }
+        .nav-link.active {
+            color: #2563eb;
+            border-bottom-color: #2563eb;
+        }
+
+        /* Comparison Settings Bar */
+        .comparison-settings-bar {
+            background-color: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 0.5rem 0; /* Horizontal padding handled by container */
+            overflow-x: auto;
+            white-space: nowrap;
+        }
+
+        /* Layout & Typography */
+        .dashboard-section {
+            margin-bottom: 4rem;
+            scroll-margin-top: 200px; /* Offset for anchor links */
+        }
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1.5rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid #e5e7eb;
+        }
+        .section-title {
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: #111827;
+            display: flex;
+            align-items: center;
+        }
+
+        /* Cards */
+        .card {
+            background-color: white;
+            border-radius: 0.75rem;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+            padding: 1.5rem;
+            transition: all 0.2s;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+        .card:hover {
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        /* Chart Container */
+        .chart-container {
+            position: relative;
+            flex-grow: 1;
+            min-height: 400px;
+            width: 100%;
+        }
+
+        /* Company Colors Indicators */
+        .indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 6px;
+        }
+        /* 自社: 濃い色 */
+        .ind-cast { background-color: #1e3a8a; }   /* Blue 900 */
+
+        /* 他社: 淡いパステルカラー */
+        .ind-comp-a { background-color: #fca5a5; } /* Red 300 */
+        .ind-comp-b { background-color: #86efac; } /* Green 300 */
+        .ind-comp-c { background-color: #fdba74; } /* Orange 300 */
+        .ind-comp-d { background-color: #d8b4fe; } /* Purple 300 */
+        .ind-comp-e { background-color: #f9a8d4; } /* Pink 300 */
+        .ind-comp-f { background-color: #67e8f9; } /* Cyan 300 */
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Nav Scrollbar */
+        .nav-scroller::-webkit-scrollbar { height: 0px; }
+        .nav-scroller { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* KPI List Scrollbar */
+        .kpi-list::-webkit-scrollbar { width: 4px; }
+        .kpi-list::-webkit-scrollbar-track { background: #f1f1f1; }
+        .kpi-list::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 2px; }
+
+        /* Daily Briefing Specifics */
+        .daily-pulse-card {
+            background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%);
+            border-left: 5px solid #0ea5e9;
+        }
+        .alert-card {
+            background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+            border-left: 5px solid #f43f5e;
+        }
+        .action-card {
+            background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+            border-left: 5px solid #22c55e;
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+
+    <!-- Fixed Top Area -->
+    <div class="fixed-header-container">
+        <!-- Main Header -->
+        <div class="bg-white border-b border-gray-200">
+            <div class="max-w-7xl mx-auto px-4 md:px-6">
+                <header class="py-4 flex flex-col md:flex-row justify-between items-center">
+                    <div class="flex items-center space-x-3 w-full md:w-auto mb-3 md:mb-0">
+                        <div class="bg-blue-600 p-2 rounded-lg text-white shadow-sm">
+                            <i data-lucide="bar-chart-2" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h1 class="text-xl md:text-2xl font-black text-gray-900 leading-none tracking-tight">CAST Dashboard</h1>
+                            <p class="text-xs text-gray-500 font-bold mt-1 tracking-wide">競合比較分析 (7社比較)</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center space-x-3 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
+                        <div class="flex items-center space-x-2 bg-gray-50 rounded-lg px-3 py-2 border border-gray-200 shrink-0 hover:bg-gray-100 transition-colors cursor-pointer">
+                            <i data-lucide="calendar" class="w-4 h-4 text-gray-500"></i>
+                            <select class="bg-transparent border-none text-sm focus:ring-0 text-gray-700 outline-none font-bold cursor-pointer pr-1">
+                                <option>直近30日間</option>
+                                <option>2023年10月</option>
+                            </select>
+                        </div>
+                        <button class="bg-blue-600 hover:bg-blue-700 text-white p-2.5 rounded-lg transition-colors shrink-0 shadow-sm">
+                            <i data-lucide="file-down" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </header>
+            </div>
+        </div>
+
+        <!-- Navigation Bar -->
+        <nav class="bg-white border-b border-gray-200">
+            <div class="max-w-7xl mx-auto px-4 md:px-6">
+                <div class="flex items-center overflow-x-auto nav-scroller space-x-1">
+                    <a href="#section-daily" class="nav-link active"><i data-lucide="sun" class="w-4 h-4 mr-2 text-yellow-500"></i>Daily Briefing</a>
+                    <a href="#section-top" class="nav-link"><i data-lucide="layout-dashboard" class="w-4 h-4 mr-2"></i>KPI比較</a>
+                    <a href="#section-cs" class="nav-link"><i data-lucide="thumbs-up" class="w-4 h-4 mr-2"></i>CS比較</a>
+                    <a href="#section-reason" class="nav-link"><i data-lucide="map-pin" class="w-4 h-4 mr-2"></i>来場動機</a>
+                    <a href="#section-attr" class="nav-link"><i data-lucide="users" class="w-4 h-4 mr-2"></i>属性比較</a>
+                    <a href="#section-voc" class="nav-link"><i data-lucide="message-square" class="w-4 h-4 mr-2"></i>VOC比較</a>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Comparison Settings Bar -->
+        <div class="comparison-settings-bar">
+            <div class="max-w-7xl mx-auto px-4 md:px-6 flex items-center space-x-4 overflow-x-auto">
+                <span class="text-xs font-bold text-gray-500 uppercase shrink-0 flex items-center"><i data-lucide="settings-2" class="w-3 h-3 mr-1"></i>比較対象:</span>
+                <label class="flex items-center text-sm text-gray-700 cursor-pointer shrink-0 bg-white px-2 py-1 rounded border border-gray-200 hover:bg-gray-50 shadow-sm transition-all">
+                    <input type="checkbox" id="cb-cast" checked onchange="toggleCompany('cast', 0)" class="mr-2 text-blue-800 rounded focus:ring-0 cursor-pointer">
+                    <span class="font-bold text-blue-900">自社 (CAST)</span>
+                </label>
+                <label class="flex items-center text-sm text-gray-700 cursor-pointer shrink-0 hover:bg-gray-100 px-2 py-1 rounded transition-colors">
+                    <input type="checkbox" id="cb-a" checked onchange="toggleCompany('a', 1)" class="mr-2 text-red-300 rounded focus:ring-0 cursor-pointer"> 競合A
+                </label>
+                <label class="flex items-center text-sm text-gray-700 cursor-pointer shrink-0 hover:bg-gray-100 px-2 py-1 rounded transition-colors">
+                    <input type="checkbox" id="cb-b" checked onchange="toggleCompany('b', 2)" class="mr-2 text-green-300 rounded focus:ring-0 cursor-pointer"> 競合B
+                </label>
+                <label class="flex items-center text-sm text-gray-700 cursor-pointer shrink-0 hover:bg-gray-100 px-2 py-1 rounded transition-colors">
+                    <input type="checkbox" id="cb-c" checked onchange="toggleCompany('c', 3)" class="mr-2 text-orange-300 rounded focus:ring-0 cursor-pointer"> 競合C
+                </label>
+                <label class="flex items-center text-sm text-gray-700 cursor-pointer shrink-0 hover:bg-gray-100 px-2 py-1 rounded transition-colors">
+                    <input type="checkbox" id="cb-d" checked onchange="toggleCompany('d', 4)" class="mr-2 text-purple-300 rounded focus:ring-0 cursor-pointer"> 競合D
+                </label>
+                <label class="flex items-center text-sm text-gray-700 cursor-pointer shrink-0 hover:bg-gray-100 px-2 py-1 rounded transition-colors">
+                    <input type="checkbox" id="cb-e" checked onchange="toggleCompany('e', 5)" class="mr-2 text-pink-300 rounded focus:ring-0 cursor-pointer"> 競合E
+                </label>
+                <label class="flex items-center text-sm text-gray-700 cursor-pointer shrink-0 hover:bg-gray-100 px-2 py-1 rounded transition-colors">
+                    <input type="checkbox" id="cb-f" checked onchange="toggleCompany('f', 6)" class="mr-2 text-cyan-300 rounded focus:ring-0 cursor-pointer"> 競合F
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="max-w-7xl mx-auto px-4 md:px-6 py-8">
+
+        <!-- SECTION: Daily Briefing -->
+        <div id="section-daily" class="dashboard-section">
+            <div class="section-header">
+                <h2 class="section-title text-gray-900">
+                    <i data-lucide="sun" class="w-6 h-6 mr-2 text-yellow-500"></i>
+                    Daily Morning Briefing
+                    <span class="ml-4 text-sm font-normal text-gray-500 bg-white border border-gray-200 px-3 py-1 rounded-full hidden md:inline shadow-sm">昨日 (11/13) の速報</span>
+                </h2>
+                <span class="text-sm text-gray-500 font-medium">更新: 06:00</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- 1. Yesterday's Score -->
+                <div class="card daily-pulse-card">
+                    <h3 class="font-bold text-gray-700 mb-2 flex items-center">
+                        <i data-lucide="activity" class="w-4 h-4 mr-2"></i>昨日のハイライト (自館)
+                    </h3>
+                    <div class="grid grid-cols-2 gap-4 mt-2">
+                        <div>
+                            <p class="text-xs text-gray-500 font-bold uppercase">来場者アンケート</p>
+                            <p class="text-3xl font-extrabold text-gray-900 mt-1">42<span class="text-sm font-normal ml-1 text-gray-500">件</span></p>
+                        </div>
+                        <div>
+                            <p class="text-xs text-gray-500 font-bold uppercase">NPS (推奨度)</p>
+                            <p class="text-3xl font-extrabold text-gray-900 mt-1">8.1</p>
+                            <p class="text-xs font-bold text-green-600 mt-1 flex items-center"><i data-lucide="arrow-up" class="w-3 h-3 mr-1"></i>0.2</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Alert / Warning -->
+                <div class="card alert-card">
+                    <h3 class="font-bold text-red-700 mb-2 flex items-center">
+                        <i data-lucide="alert-circle" class="w-4 h-4 mr-2"></i>要注意アラート (昨日)
+                    </h3>
+                    <div class="space-y-3 mt-1">
+                        <div class="bg-white bg-opacity-60 p-2 rounded">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-sm font-bold text-red-600">チケット購入</span>
+                                <span class="text-xs font-bold text-red-600">Score: 2.8 (▼0.5)</span>
+                            </div>
+                            <p class="text-xs text-gray-700">
+                                発券機の不具合報告が<span class="font-bold">3件</span>発生。「画面がフリーズした」との声あり。
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Action for Today -->
+                <div class="card action-card">
+                    <h3 class="font-bold text-green-800 mb-2 flex items-center">
+                        <i data-lucide="check-square" class="w-4 h-4 mr-2"></i>Today's Focus (朝礼共有)
+                    </h3>
+                    <ul class="space-y-2 mt-2 text-sm text-green-900 list-disc list-inside font-medium">
+                        <li>発券機の動作確認 (オープン前)</li>
+                        <li>空調設定の見直し (+1℃推奨)</li>
+                        <li>ピークタイム(14-16時)の有人窓口開放</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION: KPI Comparison -->
+        <div id="section-top" class="dashboard-section">
+            <div class="section-header">
+                <h2 class="section-title">重要指標 (KPI) 比較</h2>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+
+                <!-- KPI Card Template -->
+                <!-- NPS -->
+                <div class="card border-t-4 border-blue-800">
+                    <div class="mb-2">
+                        <p class="text-xs font-bold text-gray-500 uppercase">推奨度スコア (NPS)</p>
+                        <h3 class="text-3xl font-extrabold text-blue-900 mt-1">8.4</h3>
+                    </div>
+                    <div class="mt-auto w-full text-sm kpi-list overflow-y-auto h-32 pr-1 border-b border-gray-100 mb-2">
+                        <div class="space-y-1">
+                            <div class="flex justify-between items-center row-a"><span class="text-gray-500"><span class="indicator ind-comp-a"></span>競合A</span><span class="font-bold text-gray-700">8.6</span></div>
+                            <div class="flex justify-between items-center row-b"><span class="text-gray-500"><span class="indicator ind-comp-b"></span>競合B</span><span class="font-bold text-gray-700">7.2</span></div>
+                            <div class="flex justify-between items-center row-c"><span class="text-gray-500"><span class="indicator ind-comp-c"></span>競合C</span><span class="font-bold text-gray-700">7.8</span></div>
+                            <div class="flex justify-between items-center row-d"><span class="text-gray-500"><span class="indicator ind-comp-d"></span>競合D</span><span class="font-bold text-gray-700">8.9</span></div>
+                            <div class="flex justify-between items-center row-e"><span class="text-gray-500"><span class="indicator ind-comp-e"></span>競合E</span><span class="font-bold text-gray-700">6.5</span></div>
+                            <div class="flex justify-between items-center row-f"><span class="text-gray-500"><span class="indicator ind-comp-f"></span>競合F</span><span class="font-bold text-gray-700">8.1</span></div>
+                        </div>
+                    </div>
+                    <div class="h-16 w-full">
+                        <canvas id="kpiTrendNps"></canvas>
+                    </div>
+                </div>
+
+                <!-- Satisfaction -->
+                <div class="card border-t-4 border-blue-800">
+                    <div class="mb-2">
+                        <p class="text-xs font-bold text-gray-500 uppercase">施設総合満足度</p>
+                        <h3 class="text-3xl font-extrabold text-blue-900 mt-1">4.2</h3>
+                    </div>
+                    <div class="mt-auto w-full text-sm kpi-list overflow-y-auto h-32 pr-1 border-b border-gray-100 mb-2">
+                        <div class="space-y-1">
+                            <div class="flex justify-between items-center row-a"><span class="text-gray-500"><span class="indicator ind-comp-a"></span>競合A</span><span class="font-bold text-gray-700">4.1</span></div>
+                            <div class="flex justify-between items-center row-b"><span class="text-gray-500"><span class="indicator ind-comp-b"></span>競合B</span><span class="font-bold text-gray-700">3.8</span></div>
+                            <div class="flex justify-between items-center row-c"><span class="text-gray-500"><span class="indicator ind-comp-c"></span>競合C</span><span class="font-bold text-gray-700">4.0</span></div>
+                            <div class="flex justify-between items-center row-d"><span class="text-gray-500"><span class="indicator ind-comp-d"></span>競合D</span><span class="font-bold text-gray-700">4.5</span></div>
+                            <div class="flex justify-between items-center row-e"><span class="text-gray-500"><span class="indicator ind-comp-e"></span>競合E</span><span class="font-bold text-gray-700">3.2</span></div>
+                            <div class="flex justify-between items-center row-f"><span class="text-gray-500"><span class="indicator ind-comp-f"></span>競合F</span><span class="font-bold text-gray-700">4.3</span></div>
+                        </div>
+                    </div>
+                    <div class="h-16 w-full">
+                        <canvas id="kpiTrendSat"></canvas>
+                    </div>
+                </div>
+
+                <!-- Concession -->
+                <div class="card border-t-4 border-blue-800">
+                    <div class="mb-2">
+                        <p class="text-xs font-bold text-gray-500 uppercase">フード購入率</p>
+                        <h3 class="text-3xl font-extrabold text-blue-900 mt-1">68.2%</h3>
+                    </div>
+                    <div class="mt-auto w-full text-sm kpi-list overflow-y-auto h-32 pr-1 border-b border-gray-100 mb-2">
+                        <div class="space-y-1">
+                            <div class="flex justify-between items-center row-a"><span class="text-gray-500"><span class="indicator ind-comp-a"></span>競合A</span><span class="font-bold text-gray-700">65.0%</span></div>
+                            <div class="flex justify-between items-center row-b"><span class="text-gray-500"><span class="indicator ind-comp-b"></span>競合B</span><span class="font-bold text-gray-700">58.5%</span></div>
+                            <div class="flex justify-between items-center row-c"><span class="text-gray-500"><span class="indicator ind-comp-c"></span>競合C</span><span class="font-bold text-gray-700">60.0%</span></div>
+                            <div class="flex justify-between items-center row-d"><span class="text-gray-500"><span class="indicator ind-comp-d"></span>競合D</span><span class="font-bold text-gray-700">72.0%</span></div>
+                            <div class="flex justify-between items-center row-e"><span class="text-gray-500"><span class="indicator ind-comp-e"></span>競合E</span><span class="font-bold text-gray-700">45.0%</span></div>
+                            <div class="flex justify-between items-center row-f"><span class="text-gray-500"><span class="indicator ind-comp-f"></span>競合F</span><span class="font-bold text-gray-700">55.0%</span></div>
+                        </div>
+                    </div>
+                    <div class="h-16 w-full">
+                        <canvas id="kpiTrendFood"></canvas>
+                    </div>
+                </div>
+
+                <!-- Repeat Intent -->
+                <div class="card border-t-4 border-blue-800">
+                    <div class="mb-2">
+                        <p class="text-xs font-bold text-gray-500 uppercase">再来場意向</p>
+                        <h3 class="text-3xl font-extrabold text-blue-900 mt-1">92%</h3>
+                    </div>
+                    <div class="mt-auto w-full text-sm kpi-list overflow-y-auto h-32 pr-1 border-b border-gray-100 mb-2">
+                        <div class="space-y-1">
+                            <div class="flex justify-between items-center row-a"><span class="text-gray-500"><span class="indicator ind-comp-a"></span>競合A</span><span class="font-bold text-gray-700">88%</span></div>
+                            <div class="flex justify-between items-center row-b"><span class="text-gray-500"><span class="indicator ind-comp-b"></span>競合B</span><span class="font-bold text-gray-700">85%</span></div>
+                            <div class="flex justify-between items-center row-c"><span class="text-gray-500"><span class="indicator ind-comp-c"></span>競合C</span><span class="font-bold text-gray-700">80%</span></div>
+                            <div class="flex justify-between items-center row-d"><span class="text-gray-500"><span class="indicator ind-comp-d"></span>競合D</span><span class="font-bold text-gray-700">95%</span></div>
+                            <div class="flex justify-between items-center row-e"><span class="text-gray-500"><span class="indicator ind-comp-e"></span>競合E</span><span class="font-bold text-gray-700">70%</span></div>
+                            <div class="flex justify-between items-center row-f"><span class="text-gray-500"><span class="indicator ind-comp-f"></span>競合F</span><span class="font-bold text-gray-700">82%</span></div>
+                        </div>
+                    </div>
+                    <div class="h-16 w-full">
+                        <canvas id="kpiTrendRepeat"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION: CS Analysis -->
+        <div id="section-cs" class="dashboard-section">
+            <div class="section-header">
+                <h2 class="section-title">
+                    <i data-lucide="thumbs-up" class="w-6 h-6 mr-2 text-blue-600"></i>
+                    CS分析 (Q11: 満足度比較)
+                </h2>
+            </div>
+            <div class="grid grid-cols-1 gap-6">
+                <div class="card">
+                    <div class="flex justify-between items-center mb-4 flex-wrap">
+                        <h3 class="font-bold text-lg text-gray-800">Q11. 項目別 顧客満足度 (7社比較)</h3>
+                    </div>
+                    <div class="chart-container" style="height: 500px;">
+                        <canvas id="satisfactionChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION: Motivation -->
+        <div id="section-reason" class="dashboard-section">
+            <div class="section-header">
+                <h2 class="section-title">
+                    <i data-lucide="map-pin" class="w-6 h-6 mr-2 text-emerald-600"></i>
+                    来場動機 (Q10) 比較
+                </h2>
+            </div>
+            <div class="grid grid-cols-1 gap-6">
+                <div class="card">
+                    <div class="flex justify-between items-center mb-4 flex-wrap">
+                        <h3 class="font-bold text-lg text-gray-800">Q10. 来場理由の構成比</h3>
+                    </div>
+                    <div class="chart-container" style="height: 450px;">
+                        <canvas id="reasonChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION: Attributes -->
+        <div id="section-attr" class="dashboard-section">
+            <div class="section-header">
+                <h2 class="section-title">
+                    <i data-lucide="users" class="w-6 h-6 mr-2 text-purple-600"></i>
+                    顧客属性分析 (比較)
+                </h2>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+                <!-- 性年代 -->
+                <div class="card">
+                    <h3 class="font-bold text-lg text-gray-800 mb-4">年代別構成比</h3>
+                    <div class="chart-container">
+                        <canvas id="ageGenderChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- 職業 -->
+                <div class="card">
+                    <h3 class="font-bold text-lg text-gray-800 mb-4">職業分布</h3>
+                    <div class="chart-container">
+                        <canvas id="jobChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Q14: Companion -->
+                <div class="card">
+                    <h3 class="font-bold text-lg text-gray-800 mb-4">Q14. 同伴者構成</h3>
+                    <div class="chart-container">
+                        <canvas id="companionChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Q2: Format -->
+                <div class="card">
+                    <h3 class="font-bold text-lg text-gray-800 mb-4">Q2. 鑑賞フォーマット利用率</h3>
+                    <div class="chart-container">
+                        <canvas id="formatChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION: VOC Comparison -->
+        <div id="section-voc" class="dashboard-section">
+            <div class="section-header">
+                <h2 class="section-title">
+                    <i data-lucide="message-square" class="w-6 h-6 mr-2 text-orange-600"></i>
+                    VOC・評判比較 (Q13抜粋 & 外部評価)
+                </h2>
+            </div>
+            <div class="card">
+                <h3 class="font-bold text-lg text-gray-800 mb-4">ポジティブ/ネガティブ比率 & トピック比較</h3>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-sm text-left text-gray-600 whitespace-nowrap">
+                        <thead class="text-xs text-gray-700 uppercase bg-gray-50 border-b border-gray-200">
+                            <tr>
+                                <th class="px-6 py-3">劇場</th>
+                                <th class="px-6 py-3 w-48">ポジティブ率</th>
+                                <th class="px-6 py-3">主なポジティブ要因</th>
+                                <th class="px-6 py-3">主なネガティブ要因</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            <!-- 自社 -->
+                            <tr class="bg-blue-50 row-cast">
+                                <td class="px-6 py-4 font-bold text-blue-900 sticky left-0 bg-blue-50">自社 (CAST)</td>
+                                <td class="px-6 py-4">
+                                    <div class="flex items-center">
+                                        <span class="mr-2 font-bold">85%</span>
+                                        <div class="w-24 bg-gray-200 rounded-full h-2.5">
+                                            <div class="bg-blue-800 h-2.5 rounded-full" style="width: 85%"></div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4">音響が良い, 予約しやすい, ポップコーン</td>
+                                <td class="px-6 py-4 text-red-500">寒い, 駐車場が遠い</td>
+                            </tr>
+                            <!-- Comp A -->
+                            <tr class="row-a">
+                                <td class="px-6 py-4 font-medium sticky left-0 bg-white"><span class="indicator ind-comp-a"></span>競合A</td>
+                                <td class="px-6 py-4">
+                                    <div class="flex items-center">
+                                        <span class="mr-2">92%</span>
+                                        <div class="w-24 bg-gray-200 rounded-full h-2.5">
+                                            <div class="bg-red-300 h-2.5 rounded-full" style="width: 92%"></div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4">駅チカ, イベント多い, きれい</td>
+                                <td class="px-6 py-4">混雑, トイレ不足</td>
+                            </tr>
+                            <!-- Comp B -->
+                            <tr class="row-b">
+                                <td class="px-6 py-4 font-medium sticky left-0 bg-white"><span class="indicator ind-comp-b"></span>競合B</td>
+                                <td class="px-6 py-4">
+                                    <div class="flex items-center">
+                                        <span class="mr-2">70%</span>
+                                        <div class="w-24 bg-gray-200 rounded-full h-2.5">
+                                            <div class="bg-green-300 h-2.5 rounded-full" style="width: 70%"></div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4">駐車場広い, 家族向け, 安い</td>
+                                <td class="px-6 py-4">古い, 汚い, スタッフ対応</td>
+                            </tr>
+                            <!-- Comp C -->
+                            <tr class="row-c">
+                                <td class="px-6 py-4 font-medium sticky left-0 bg-white"><span class="indicator ind-comp-c"></span>競合C</td>
+                                <td class="px-6 py-4">
+                                    <div class="flex items-center">
+                                        <span class="mr-2">75%</span>
+                                        <div class="w-24 bg-gray-200 rounded-full h-2.5">
+                                            <div class="bg-orange-300 h-2.5 rounded-full" style="width: 75%"></div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4">落ち着く, 昔ながら, 穴場</td>
+                                <td class="px-6 py-4">設備古い, 画面暗い</td>
+                            </tr>
+                            <!-- Comp D -->
+                            <tr class="row-d">
+                                <td class="px-6 py-4 font-medium sticky left-0 bg-white"><span class="indicator ind-comp-d"></span>競合D</td>
+                                <td class="px-6 py-4">
+                                    <div class="flex items-center">
+                                        <span class="mr-2">95%</span>
+                                        <div class="w-24 bg-gray-200 rounded-full h-2.5">
+                                            <div class="bg-purple-300 h-2.5 rounded-full" style="width: 95%"></div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4">IMAX最高, 音響凄い, 限定グッズ</td>
+                                <td class="px-6 py-4">高い, 予約取れない</td>
+                            </tr>
+                            <!-- Comp E -->
+                            <tr class="row-e">
+                                <td class="px-6 py-4 font-medium sticky left-0 bg-white"><span class="indicator ind-comp-e"></span>競合E</td>
+                                <td class="px-6 py-4">
+                                    <div class="flex items-center">
+                                        <span class="mr-2">60%</span>
+                                        <div class="w-24 bg-gray-200 rounded-full h-2.5">
+                                            <div class="bg-pink-300 h-2.5 rounded-full" style="width: 60%"></div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4">とにかく安い, 深夜営業</td>
+                                <td class="px-6 py-4">客層悪い, うるさい, 狭い</td>
+                            </tr>
+                            <!-- Comp F -->
+                            <tr class="row-f">
+                                <td class="px-6 py-4 font-medium sticky left-0 bg-white"><span class="indicator ind-comp-f"></span>競合F</td>
+                                <td class="px-6 py-4">
+                                    <div class="flex items-center">
+                                        <span class="mr-2">88%</span>
+                                        <div class="w-24 bg-gray-200 rounded-full h-2.5">
+                                            <div class="bg-cyan-300 h-2.5 rounded-full" style="width: 88%"></div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4">ラインナップ良い, おしゃれ, カフェ</td>
+                                <td class="px-6 py-4">席が少ない, 見にくい</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Scripts for Logic & Charts -->
+    <script>
+        // --- Smooth Scroll Logic ---
+        document.querySelectorAll('.nav-link').forEach(link => {
+            link.addEventListener('click', function(e) {
+                e.preventDefault();
+                const targetId = this.getAttribute('href').substring(1);
+                const targetSection = document.getElementById(targetId);
+                if (targetSection) {
+                    // Adjust scroll position for fixed header
+                    const headerOffset = 180;
+                    const elementPosition = targetSection.getBoundingClientRect().top;
+                    const offsetPosition = elementPosition + window.pageYOffset - headerOffset;
+
+                    window.scrollTo({
+                        top: offsetPosition,
+                        behavior: "smooth"
+                    });
+
+                    // Update active state
+                    document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+                    this.classList.add('active');
+                }
+            });
+        });
+
+        // --- Global Charts Array for Updating ---
+        const allCharts = [];
+
+        // --- Toggle Function ---
+        function toggleCompany(key, index) {
+            const checkbox = document.getElementById('cb-' + key);
+            if (!checkbox) return;
+
+            const isVisible = checkbox.checked;
+
+            // 1. Update Charts
+            allCharts.forEach(chart => {
+                // Ensure dataset exists at index before toggling
+                if (chart.data.datasets[index]) {
+                    chart.data.datasets[index].hidden = !isVisible;
+                }
+                chart.update();
+            });
+
+            // 2. Update KPI List Rows & VOC Table Rows
+            const rows = document.querySelectorAll('.row-' + key);
+            rows.forEach(row => {
+                if (row.tagName === 'TR') {
+                    row.style.display = isVisible ? 'table-row' : 'none';
+                } else {
+                    row.style.display = isVisible ? 'flex' : 'none';
+                }
+            });
+        }
+
+        // --- Chart Initialization ---
+        lucide.createIcons();
+        Chart.defaults.font.family = "'Noto Sans JP', sans-serif";
+        Chart.defaults.color = '#64748b';
+
+        // 7-Color Palette (Updated Contrast)
+        const colors = {
+            cast: '#1e3a8a',   // Blue 900
+            compA: '#fca5a5',  // Red 300
+            compB: '#86efac',  // Green 300
+            compC: '#fdba74',  // Orange 300
+            compD: '#d8b4fe',  // Purple 300
+            compE: '#f9a8d4',  // Pink 300
+            compF: '#67e8f9'   // Cyan 300
+        };
+
+        const commonOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } } // Custom legends used
+        };
+
+        const horizontalOptions = {
+            ...commonOptions,
+            indexAxis: 'y',
+            scales: {
+                x: { grid: { borderDash: [2, 2] } },
+                y: { grid: { display: false } }
+            }
+        };
+
+        // --- KPI Trend Charts (Multi-line 7 lines) ---
+        function createKpiTrendChart(canvasId, dataCast, dataA, dataB, dataC, dataD, dataE, dataF) {
+            const chart = new Chart(document.getElementById(canvasId).getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: ['6月', '7月', '8月', '9月', '10月', '11月'],
+                    datasets: [
+                        { data: dataCast, borderColor: colors.cast, borderWidth: 3, tension: 0.4, pointRadius: 0 },
+                        { data: dataA, borderColor: colors.compA, borderWidth: 2, borderDash: [4, 2], tension: 0.4, pointRadius: 0 },
+                        { data: dataB, borderColor: colors.compB, borderWidth: 2, borderDash: [4, 2], tension: 0.4, pointRadius: 0 },
+                        { data: dataC, borderColor: colors.compC, borderWidth: 2, borderDash: [4, 2], tension: 0.4, pointRadius: 0 },
+                        { data: dataD, borderColor: colors.compD, borderWidth: 2, borderDash: [4, 2], tension: 0.4, pointRadius: 0 },
+                        { data: dataE, borderColor: colors.compE, borderWidth: 2, borderDash: [4, 2], tension: 0.4, pointRadius: 0 },
+                        { data: dataF, borderColor: colors.compF, borderWidth: 2, borderDash: [4, 2], tension: 0.4, pointRadius: 0 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { x: { display: false }, y: { display: false } },
+                    plugins: { legend: { display: false } },
+                    layout: { padding: 5 }
+                }
+            });
+            allCharts.push(chart);
+        }
+
+        createKpiTrendChart('kpiTrendNps',
+            [7.8, 8.0, 8.1, 7.9, 8.2, 8.4], // Cast
+            [8.2, 8.3, 8.5, 8.4, 8.5, 8.6], // A
+            [7.0, 7.1, 7.3, 7.0, 7.1, 7.2], // B
+            [7.5, 7.6, 7.5, 7.6, 7.7, 7.8], // C
+            [8.5, 8.6, 8.8, 8.7, 8.8, 8.9], // D
+            [6.0, 6.2, 6.1, 6.3, 6.4, 6.5], // E
+            [7.8, 7.9, 8.0, 7.9, 8.0, 8.1]  // F
+        );
+        createKpiTrendChart('kpiTrendSat',
+            [3.9, 4.0, 4.1, 4.0, 4.1, 4.2],
+            [4.0, 4.0, 4.2, 4.1, 4.2, 4.1],
+            [3.5, 3.6, 3.7, 3.6, 3.7, 3.8],
+            [3.8, 3.9, 3.9, 3.8, 3.9, 4.0],
+            [4.2, 4.3, 4.4, 4.3, 4.4, 4.5],
+            [3.0, 3.1, 3.2, 3.1, 3.2, 3.2],
+            [4.0, 4.1, 4.2, 4.1, 4.2, 4.3]
+        );
+        createKpiTrendChart('kpiTrendFood',
+            [62, 65, 70, 66, 64, 68.2],
+            [63, 64, 66, 65, 64, 65.0],
+            [55, 56, 60, 58, 57, 58.5],
+            [58, 59, 60, 59, 60, 60.0],
+            [70, 71, 72, 71, 72, 72.0],
+            [40, 42, 45, 43, 44, 45.0],
+            [52, 53, 55, 54, 55, 55.0]
+        );
+        createKpiTrendChart('kpiTrendRepeat',
+            [88, 89, 90, 91, 91, 92],
+            [85, 86, 87, 88, 88, 88],
+            [80, 82, 83, 84, 84, 85],
+            [78, 79, 80, 79, 80, 80],
+            [92, 93, 94, 93, 94, 95],
+            [65, 68, 70, 68, 69, 70],
+            [80, 81, 82, 81, 82, 82]
+        );
+
+
+        // --- Main Analysis Charts (Comparison Grouped Bar - 7 Bars) ---
+
+        // Helper to add chart to global array
+        function registerChart(chart) {
+            allCharts.push(chart);
+            return chart;
+        }
+
+        // 1. Satisfaction Chart (Q11)
+        registerChart(new Chart(document.getElementById('satisfactionChart').getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: ['アクセス・立地', 'チケット購入', 'ロビー・売店', 'トイレ・清潔さ', 'スクリーン・音響', 'スタッフ接客'],
+                datasets: [
+                    { label: '自社', data: [4.5, 3.1, 4.3, 3.8, 4.6, 4.1], backgroundColor: colors.cast },
+                    { label: 'A', data: [4.8, 4.5, 4.0, 4.2, 4.3, 4.0], backgroundColor: colors.compA },
+                    { label: 'B', data: [3.5, 4.0, 3.5, 3.0, 3.8, 3.5], backgroundColor: colors.compB },
+                    { label: 'C', data: [4.0, 3.8, 3.9, 3.5, 3.6, 4.2], backgroundColor: colors.compC },
+                    { label: 'D', data: [3.8, 4.2, 4.5, 4.4, 4.9, 4.0], backgroundColor: colors.compD },
+                    { label: 'E', data: [4.2, 3.5, 3.0, 2.5, 3.2, 2.8], backgroundColor: colors.compE },
+                    { label: 'F', data: [3.9, 4.1, 4.2, 3.8, 4.0, 4.3], backgroundColor: colors.compF }
+                ]
+            },
+            options: {
+                ...horizontalOptions,
+                barPercentage: 0.8,
+                categoryPercentage: 0.9
+            }
+        }));
+
+        // 2. Reason Chart (Q10)
+        registerChart(new Chart(document.getElementById('reasonChart').getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: ['上映時間が良い', '立地が便利', '特別な設備', '会員サービス', 'いつも利用', 'その他'],
+                datasets: [
+                    { label: '自社', data: [35, 28, 18, 12, 5, 2], backgroundColor: colors.cast },
+                    { label: 'A', data: [30, 45, 5, 10, 8, 2], backgroundColor: colors.compA },
+                    { label: 'B', data: [25, 20, 0, 5, 40, 10], backgroundColor: colors.compB },
+                    { label: 'C', data: [20, 30, 2, 8, 35, 5], backgroundColor: colors.compC },
+                    { label: 'D', data: [15, 10, 60, 5, 8, 2], backgroundColor: colors.compD },
+                    { label: 'E', data: [10, 50, 0, 0, 5, 35], backgroundColor: colors.compE },
+                    { label: 'F', data: [40, 25, 5, 15, 10, 5], backgroundColor: colors.compF }
+                ]
+            },
+            options: horizontalOptions
+        }));
+
+        // 3. Age/Gender
+        registerChart(new Chart(document.getElementById('ageGenderChart').getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: ['10代', '20代', '30代', '40代', '50代', '60代+'],
+                datasets: [
+                    { label: '自社', data: [18, 30, 27, 15, 7, 3], backgroundColor: colors.cast },
+                    { label: 'A', data: [25, 35, 20, 10, 5, 5], backgroundColor: colors.compA },
+                    { label: 'B', data: [5, 10, 15, 30, 25, 15], backgroundColor: colors.compB },
+                    { label: 'C', data: [2, 5, 10, 20, 35, 28], backgroundColor: colors.compC },
+                    { label: 'D', data: [15, 40, 30, 10, 3, 2], backgroundColor: colors.compD },
+                    { label: 'E', data: [30, 40, 15, 10, 3, 2], backgroundColor: colors.compE },
+                    { label: 'F', data: [10, 25, 35, 20, 8, 2], backgroundColor: colors.compF }
+                ]
+            },
+            options: horizontalOptions
+        }));
+
+        // 4. Job
+        registerChart(new Chart(document.getElementById('jobChart').getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: ['会社員', '学生', 'パート', '公務員', '自営業', 'その他'],
+                datasets: [
+                    { label: '自社', data: [45, 25, 15, 5, 5, 5], backgroundColor: colors.cast },
+                    { label: 'A', data: [30, 40, 20, 3, 2, 5], backgroundColor: colors.compA },
+                    { label: 'B', data: [35, 5, 30, 10, 10, 10], backgroundColor: colors.compB },
+                    { label: 'C', data: [20, 2, 10, 15, 20, 33], backgroundColor: colors.compC },
+                    { label: 'D', data: [50, 30, 10, 2, 5, 3], backgroundColor: colors.compD },
+                    { label: 'E', data: [10, 60, 20, 0, 0, 10], backgroundColor: colors.compE },
+                    { label: 'F', data: [40, 20, 15, 10, 10, 5], backgroundColor: colors.compF }
+                ]
+            },
+            options: horizontalOptions
+        }));
+
+        // 5. Companion
+        registerChart(new Chart(document.getElementById('companionChart').getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: ['1人で', '友人(2人)', '恋人', '家族(2人)', 'グループ', '家族(3人+)'],
+                datasets: [
+                    { label: '自社', data: [32, 25, 18, 10, 8, 7], backgroundColor: colors.cast },
+                    { label: 'A', data: [20, 30, 30, 10, 5, 5], backgroundColor: colors.compA },
+                    { label: 'B', data: [15, 10, 5, 20, 10, 40], backgroundColor: colors.compB },
+                    { label: 'C', data: [50, 20, 10, 10, 5, 5], backgroundColor: colors.compC },
+                    { label: 'D', data: [40, 15, 25, 10, 5, 5], backgroundColor: colors.compD },
+                    { label: 'E', data: [10, 50, 10, 5, 20, 5], backgroundColor: colors.compE },
+                    { label: 'F', data: [60, 15, 10, 5, 5, 5], backgroundColor: colors.compF }
+                ]
+            },
+            options: horizontalOptions
+        }));
+
+        // 6. Format
+        registerChart(new Chart(document.getElementById('formatChart').getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: ['通常(2D)', 'IMAX', '4DX/MX4D', 'Dolby', 'ScreenX'],
+                datasets: [
+                    { label: '自社', data: [55, 25, 10, 5, 5], backgroundColor: colors.cast },
+                    { label: 'A', data: [90, 0, 10, 0, 0], backgroundColor: colors.compA },
+                    { label: 'B', data: [100, 0, 0, 0, 0], backgroundColor: colors.compB },
+                    { label: 'C', data: [95, 0, 0, 5, 0], backgroundColor: colors.compC },
+                    { label: 'D', data: [20, 60, 10, 5, 5], backgroundColor: colors.compD },
+                    { label: 'E', data: [100, 0, 0, 0, 0], backgroundColor: colors.compE },
+                    { label: 'F', data: [90, 0, 0, 10, 0], backgroundColor: colors.compF }
+                ]
+            },
+            options: horizontalOptions
+        }));
+
+    </script>
+</body>
+</html>
